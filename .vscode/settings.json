@@ -1,3 +1,4 @@
 {
-  "python.defaultInterpreterPath": "./data/.venv/bin/python"
+  "python.defaultInterpreterPath": "./data/.venv/bin/python",
+  "js/ts.tsdk.path": "node_modules/typescript/lib"
 }

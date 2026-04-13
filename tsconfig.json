@@ -4,6 +4,7 @@
 
     "lib": ["esnext", "dom", "dom.iterable"],
     "libReplacement": false,
+    "types": ["node"],
 
     "module": "preserve",
     "moduleResolution": "bundler",
