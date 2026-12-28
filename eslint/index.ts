@@ -23,11 +23,8 @@ export default defineConfig(
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
-      parser: tseslint.parser,
       parserOptions: {
-        sourceType: 'module',
-        ecmaVersion: 'latest',
-        projectService: true,
+        projectService: { EXPERIMENTAL_backend: 'tsgo' },
         tsconfigRootDir: path.dirname(import.meta.dirname),
       },
     },
@@ -56,16 +53,6 @@ export default defineConfig(
       'max-classes-per-file': 'off',                                               // Allow more than one class per file
       'no-nested-ternary': 'off',                                                  // Allow nested ternary expressions
 
-      'import/no-extraneous-dependencies': ['error', { devDependencies: true }],   // Allow importing devDependencies
-      'import/no-webpack-loader-syntax': 'off',                                    // Allow webpack loader syntax (with !)
-      'import/newline-after-import': 'off',                                        // Allow code right after import statements
-      'import/order': 'off',                                                       // Allow importing modules in any order
-      'import/extensions': 'off',                                                  // Allow importing modules without specifying extensions
-      'import/no-anonymous-default-export': ['error', { allowObject: true, allowArray: true }],
-      'import/no-named-as-default': 'off',                                         // too many false positives for packages like react, zod, classNames - https://github.com/import-js/eslint-plugin-import/issues/1594
-      'import/prefer-default-export': 'off',                                       // Allow modules to have a single named export
-
-      '@stylistic/object-curly-newline': ['error', { consistent: true }],          // Either both braces have newlines or neither does
       '@stylistic/no-multiple-empty-lines': ['error', { max: 2, maxBOF: 0, maxEOF: 0 }], // Allow up to 2 empty lines in a row
       '@stylistic/lines-between-class-members': 'off',                             // Allow omitting an empty line between class members
       // '@stylistic/indent-binary-ops': ['error', 2],
@@ -106,11 +93,6 @@ export default defineConfig(
 
       // Work around rules that have actual conflicts in typescript
       'no-undef': 'off',
-      'import/named': 'off',
-      'import/namespace': 'off',
-      'import/default': 'off',
-      'import/no-named-as-default-member': 'off',
-      'import/no-unresolved': 'off',
 
       '@stylistic/comma-dangle': [
         'error',
