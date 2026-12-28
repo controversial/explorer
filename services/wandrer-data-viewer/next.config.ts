@@ -4,6 +4,9 @@ import path from 'node:path';
 export default {
   reactStrictMode: true,
   reactCompiler: true,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  logging: { browserToTerminal: false },
 
   sassOptions: {
     implementation: 'sass-embedded',

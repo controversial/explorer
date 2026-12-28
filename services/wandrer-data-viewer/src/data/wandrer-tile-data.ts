@@ -1,6 +1,6 @@
-import Pbf from 'pbf';
+import { PbfReader } from 'pbf';
 
-function readTileDataInner(pbf: Pbf, end: number) {
+function readTileDataInner(pbf: PbfReader, end: number) {
   /* eslint-disable no-param-reassign */
   return pbf.readFields((tag, result) => {
     switch (tag) {
@@ -29,7 +29,7 @@ function readTileDataInner(pbf: Pbf, end: number) {
 }
 
 export function readWandrerTileData(buff: ArrayBuffer) {
-  const pbf = new Pbf(buff);
+  const pbf = new PbfReader(buff);
   return pbf.readFields(
     (tag, result) => {
       if (tag === 1) {

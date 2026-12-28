@@ -9,9 +9,9 @@
     "@eslint-react/eslint-plugin": "^5.30.10",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
-    "@next/eslint-plugin-next": "^16.2.3",
+    "@next/eslint-plugin-next": "^16.5.3",
     "@stylistic/eslint-plugin": "^6.1.1",
-    "@types/node": "^24.12.2",
+    "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10.17.0",
     "eslint-plugin-import-x": "^4.20.5",
@@ -23,7 +23,7 @@
     "typescript-eslint": "^8.78.0"
   },
   "dependencies": {
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
