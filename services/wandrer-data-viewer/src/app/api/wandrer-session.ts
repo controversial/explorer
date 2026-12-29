@@ -2,11 +2,14 @@ import { parseSetCookie, RequestCookies } from 'next/dist/compiled/@edge-runtime
 import redis from './redis';
 
 const SIGNIN_URL = 'https://wandrer.earth/signin';
+const TOKENS_URL = 'https://wandrer.earth/dashboard/my_places_iframe';
 const SESSION_COOKIE_NAME = '_percent_session';
 const REMEMBER_TOKEN_COOKIE_NAME = 'remember_athlete_token';
 
 const SESSION_REDIS_KEY = 'wandrer_session';
 const REMEMBER_TOKEN_REDIS_KEY = 'wandrer_remember_token';
+const API_TOKEN_REDIS_KEY = 'wandrer_api_token';
+const TILE_TOKEN_REDIS_KEY = 'wandrer_tile_token';
 
 if (!process.env.WANDRER_USERNAME || !process.env.WANDRER_PASSWORD) {
   throw new Error('WANDRER_USERNAME and WANDRER_PASSWORD must be set');
@@ -32,6 +35,8 @@ async function handleResponseCookies(response: Response) {
       ? { pxat: expiresAt.getTime() }
       : { ex: 7 * 24 * 60 * 60 }; // fallback
     await redis.set(REMEMBER_TOKEN_REDIS_KEY, rememberTokenCookie.value, options);
+  } else {
+    console.warn('Warning: Got no remember token');
   }
   // Return the session we extracted
   return { session: sessionCookie?.value };
@@ -99,17 +104,55 @@ async function establishNewSession() {
   const signinRequestCookies = new RequestCookies(signinRequest.headers);
   initialCookies.forEach((c) => signinRequestCookies.set(c));
   // Make login request
-  const signinRes = await fetch(signinRequest);
-  if (signinRes.status < 200 || signinRes.status >= 400) { throw new Error('Failed to sign in'); }
+  const signinResponse = await fetch(signinRequest);
+  if (signinResponse.status < 200 || signinResponse.status >= 400) { throw new Error('Failed to sign in'); }
 
   // extract session from response cookies
-  const { session } = await handleResponseCookies(signinRes);
+  const { session } = await handleResponseCookies(signinResponse);
   if (!session) { throw new Error('Failed to sign in: no new session cookie found'); }
   return session;
 }
 
 
-// API
+// AUTHENTICATED FETCHES
+
+
+async function fetchWithSession(url: string, init: RequestInit, session: string, retry = true) {
+  // Construct the request using the given session cookie
+  const request = new Request(url, init);
+  const requestCookies = new RequestCookies(request.headers);
+  requestCookies.set(SESSION_COOKIE_NAME, session);
+  // Send the request
+  const response = await fetch(request);
+  // Handle a first rejection by retrying with a new session
+  const isSigninRedirect = (response.redirected && response.url.endsWith('/signin'))
+    || (response.status === 302 && response.headers.get('location')?.endsWith('/signin'));
+  if (isSigninRedirect) {
+    console.warn('[session] Wandrer session was rejected');
+    await redis.del(SESSION_REDIS_KEY);
+    if (!retry) throw new Error('Session was rejected');
+    return fetchWithSession(url, init, await establishNewSession(), false);
+  }
+  return response;
+}
+
+/** Get tokens from a session */
+async function fetchTokens(session: string) {
+  console.log('[session] extracting tokens');
+  const tokenPageResponse = await fetchWithSession(TOKENS_URL, {}, session, false);
+  if (!tokenPageResponse.ok) { throw new Error('Failed to retrive token-bearing page'); }
+  const pageText = await tokenPageResponse.text();
+  const apiToken = /^\s*apiToken:\s?['"](.*)['"],$/m.exec(pageText)?.[1];
+  const tileToken = /^\s*tileToken:\s?['"](.*)['"],$/m.exec(pageText)?.[1];
+
+  return {
+    apiToken,
+    tileToken,
+  };
+}
+
+
+// PUBLIC API
 
 /** Get an authenticated session cookie for wandrer, by any of several mechanisms */
 export async function getWandrerSession() {
@@ -124,30 +167,28 @@ export async function wandrerAuthedFetch(
   url: string,
   init: RequestInit = {},
 ) {
-  async function fetchWithSession(session: string, retry = true) {
-    // Construct the request using the given session cookie
-    const request = new Request(url, init);
-    const requestCookies = new RequestCookies(request.headers);
-    requestCookies.set(SESSION_COOKIE_NAME, session);
-    // Send the request
-    const response = await fetch(request);
-    // Handle a first rejection by retrying with a new session
-    const isSigninRedirect = (response.redirected && response.url.endsWith('/signin'))
-      || (response.status === 302 && response.headers.get('location')?.endsWith('/signin'));
-    if (isSigninRedirect) {
-      console.warn('[session] Wandrer session was rejected');
-      await redis.del(SESSION_REDIS_KEY);
-      if (!retry) throw new Error('Session was rejected');
-      return fetchWithSession(await establishNewSession(), false);
-    }
-    return response;
-  }
-
   // Make the request
-  const response = await fetchWithSession(await getWandrerSession());
+  const response = await fetchWithSession(url, init, await getWandrerSession());
 
   // Update stored session from the response
   await handleResponseCookies(response);
 
   return response;
+}
+
+/** Get tokens fresh OR from the redis cache */
+export async function getTokens() {
+  const storedApiToken = await redis.get(API_TOKEN_REDIS_KEY);
+  const storedTileToken = await redis.get(TILE_TOKEN_REDIS_KEY);
+  if (typeof storedApiToken === 'string' && typeof storedTileToken === 'string') {
+    console.log('[session] using stored tokens');
+    return { apiToken: storedApiToken, tileToken: storedTileToken };
+  }
+  const { apiToken, tileToken } = await fetchTokens(await getWandrerSession());
+  // record in redis
+  await Promise.all([
+    apiToken && redis.set(API_TOKEN_REDIS_KEY, apiToken, { ex: 24 * 60 * 60 }),
+    tileToken && redis.set(TILE_TOKEN_REDIS_KEY, tileToken, { ex: 24 * 60 * 60 }),
+  ]);
+  return { apiToken, tileToken };
 }

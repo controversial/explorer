@@ -1,7 +1,10 @@
 import type { NextRequest } from 'next/server';
+import { getTokens } from 'app/api/wandrer-session';
 
 if (!process.env.NEXT_PUBLIC_WANDRER_ATHLETE_ID) throw new Error('Missing athlete ID');
 const WANDRER_ATHLETE_ID = process.env.NEXT_PUBLIC_WANDRER_ATHLETE_ID;
+
+let tileToken: string | undefined;
 
 export async function GET(
   req: NextRequest,
@@ -15,8 +18,15 @@ export async function GET(
     return new Response('Invalid parameters', { status: 400 });
   }
 
-  const tileUrl = `https://wandrer.earth/tiles/m2/${WANDRER_ATHLETE_ID}/bike/${z}/${x}/${y}?f=1`;
+  tileToken ??= (await getTokens()).tileToken;
+
+  const tileUrl = new URL(`https://tiles.wandrer.earth/untraveled/${WANDRER_ATHLETE_ID}/bike/${z}/${x}/${y}`);
+  if (tileToken) tileUrl.searchParams.set('t', tileToken);
   const r = await fetch(tileUrl);
+  if (!r.ok) {
+    console.error(`Received ${r.status}:`, await r.text());
+    return new Response('Received unexpected response from Wandrer', { status: 500 });
+  }
   return new Response(r.body);
 }
 
